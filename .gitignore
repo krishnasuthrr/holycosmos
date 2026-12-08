@@ -1,0 +1,6 @@
+# no brainer
+node_modules/
+.env
+
+# embarrasment
+learnings/
