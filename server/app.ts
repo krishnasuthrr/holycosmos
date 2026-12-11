@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { STATUS_CODES } from "node:http";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import helmet from "helmet";
+import { getAPOD } from "./main.js";
 
 const app = express();
 
@@ -9,8 +10,18 @@ app.disable("x-powered-by");
 app.set("trust proxy", false);
 app.set("query parser", "simple");
 
-app.use(helmet());
-
+app.use(
+  helmet({
+    // block iframes, clickjacking
+    contentSecurityPolicy: {
+      directives: {
+        frameAncestors: ["'none'"], // Blocks all framing in modern browsers
+      },
+    },
+    // Sets X-Frame-Options: DENY for older browsers that don't support CSP
+    xFrameOptions: { action: "deny" }, 
+  })
+);
 const requestIdMiddleware: RequestHandler = (_req, res, next) => {
   const requestId = randomUUID();
   res.locals.requestId = requestId;
@@ -38,6 +49,21 @@ app.get("/health", (_req, res) => {
 //     requestId: res.locals.requestId,
 //   });
 // });
+
+/**
+  how to safeguard this api?
+  - headers can be spoofed
+  - signatures can be exposed in DevTools, cURL
+ */
+app.get("/apod", async (_req, res) => {
+  const data = await getAPOD()
+
+  res.status(200).json({
+    ok: true,
+    statusCode: 200,
+    data
+  })
+})
 
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) {
