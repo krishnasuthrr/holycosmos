@@ -11,12 +11,13 @@
     "server"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=@holycosmos/server",
+    "dev": "concurrently \"npm run dev --workspace=@holycosmos/client\" \"npm run dev --workspace=@holycosmos/server\"",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "start": "npm run start --workspace=@holycosmos/server"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
