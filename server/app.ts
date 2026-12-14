@@ -3,7 +3,7 @@ import { STATUS_CODES } from "node:http";
 import cors, { type CorsOptions } from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import helmet from "helmet";
-import { env } from "./config.js";
+import { env } from "./env.config.js";
 import { getAPOD } from "./main.js";
 
 const allowedOrigins = env.corsOrigins;
