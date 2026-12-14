@@ -3,30 +3,10 @@ import { STATUS_CODES } from "node:http";
 import cors, { type CorsOptions } from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import helmet from "helmet";
+import { env } from "./config.js";
 import { getAPOD } from "./main.js";
 
-const DEFAULT_ALLOWED_ORIGINS = [
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:4173",
-  "http://127.0.0.1:4173",
-];
-
-function getAllowedOrigins(): string[] {
-  const configured = process.env.CORS_ORIGIN;
-  if (!configured) {
-    return DEFAULT_ALLOWED_ORIGINS;
-  }
-
-  const parsed = configured
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
-
-  return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_ORIGINS;
-}
-
-const allowedOrigins = getAllowedOrigins();
+const allowedOrigins = env.corsOrigins;
 
 const corsOptions: CorsOptions = {
   origin(requestOrigin, callback) {
@@ -69,6 +49,7 @@ app.use(
     xFrameOptions: { action: "deny" },
   })
 );
+
 const requestIdMiddleware: RequestHandler = (_req, res, next) => {
   const requestId = randomUUID();
   res.locals.requestId = requestId;
@@ -102,6 +83,7 @@ app.get("/health", (_req, res) => {
   how to safeguard this api?
   - headers can be spoofed
   - signatures can be exposed in DevTools, cURL
+  - no payload is recieved from client
  */
 app.get("/apod", async (_req, res) => {
   const data = await getAPOD()
@@ -111,6 +93,10 @@ app.get("/apod", async (_req, res) => {
     statusCode: 200,
     data
   })
+})
+
+app.get("/test", (req, res) => {
+  
 })
 
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {

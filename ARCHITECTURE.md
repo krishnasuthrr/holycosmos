@@ -159,8 +159,8 @@ sequenceDiagram
 
 ## 6. Environment Variables & Commands
 
-- **Client (`client/.env`):** `VITE_SERVER_URL="http://localhost:3000"`
-- **Server (optional):** `PORT` (defaults to `3000`), `CORS_ORIGIN` (comma-separated origin allowlist; defaults to local Vite ports `5173` and `4173`).
+- **Shared root `.env`:** Copy `.env.example` to `.env`. The server loads it with dotenv; Vite reads the same root file and exposes only `VITE_`-prefixed values to the client.
+- **Environment values:** `PORT` (defaults to `3000`), `CORS_ORIGIN` (comma-separated origin allowlist; defaults to local Vite ports `5173` and `4173`), and `VITE_SERVER_URL` (defaults in the client to `http://localhost:3000`).
 - **Workspace scripts:**
   - `npm run dev` — Runs client (`vite`) and server (`tsx watch index.ts`) concurrently.
   - `npm run build` — Runs `tsc -b && vite build` in `client` and `tsc -p tsconfig.json` in `server`.
