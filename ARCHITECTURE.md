@@ -11,9 +11,12 @@ holycosmos/
 ├── AGENTS.md                 # Agent instructions referencing this document
 ├── ARCHITECTURE.md           # End-to-end architecture, data models, and data flow
 ├── server/                   # @holycosmos/server (Node.js + Express 5 + TypeScript)
-│   ├── index.ts              # HTTP server entrypoint (binds process.env.PORT ?? 3000)
-│   ├── app.ts                # Express app, Helmet, Request-ID, CORS, routes, error handler
-│   ├── main.ts               # NASA APOD upstream client & ApodItem data model
+│   ├── index.ts              # HTTP server entrypoint (binds env.port, logs startup via Pino)
+│   ├── env.config.ts         # Frozen environment config (NODE_ENV, PORT, CORS_ORIGIN, LOG_LEVEL)
+│   ├── logger.ts             # SSOT Pino logger config (pretty in dev only, JSON in prod, redaction)
+│   ├── httpLogger.ts         # pino-http middleware (request ID correlation & networking metadata)
+│   ├── app.ts                # Express app, Helmet, Request-ID, HTTP logger, CORS, routes, error handler
+│   ├── main.ts               # NASA APOD upstream client, ApodUpstreamError & ApodItem data model
 │   └── tsconfig.json
 └── client/                   # @holycosmos/client (React 19 + Vite 8 + Tailwind CSS v4)
     ├── .env                  # VITE_SERVER_URL configuration
@@ -50,33 +53,37 @@ holycosmos/
 
 ### Entry & Middleware Stack (`server/index.ts`, `server/app.ts`)
 
-`server/index.ts` imports the configured Express application from `server/app.ts` and listens on `Number(process.env.PORT ?? 3000)`.
+`server/index.ts` imports the configured Express application from `server/app.ts`, binds `env.port` (from `server/env.config.ts`), and logs startup through the SSOT `logger`.
 
 Requests pass through the following middleware pipeline in `server/app.ts`:
 
 1. **App Hardening:** Disables `x-powered-by`, disables `trust proxy`, and sets `query parser` to `"simple"`.
 2. **Security Headers (`helmet`):** Sets `Content-Security-Policy` (`frame-ancestors 'none'`) and `X-Frame-Options: DENY` to prevent clickjacking.
 3. **Request Correlation (`requestIdMiddleware`):** Assigns a UUID (`crypto.randomUUID()`) to `res.locals.requestId` and echoes it in the `X-Request-Id` response header.
-4. **CORS (`cors`):** Configured via `corsOptions`:
+4. **Structured HTTP Logging (`httpLogger` in `server/httpLogger.ts`):** Uses `pino-http` backed by the SSOT logger in `server/logger.ts`:
+   - Reuses `X-Request-Id` as `req.id` and attaches `req.log` to incoming requests.
+   - Logs request/response metadata including method, URL, HTTP version, socket networking details (`remoteAddress`, `remotePort`, `localAddress`, `localPort`, `encrypted`), curated safe headers (`host`, `origin`, `referer`, `user-agent`, `x-forwarded-for`, `x-real-ip`, `accept`, `accept-encoding`), response status/headers, and `responseTime`.
+   - Ignores `/health` probes during automatic request logging, sets level by status (`info` for 2xx/3xx, `warn` for 4xx, `error` for 5xx), and relies on `logger.ts` for header redaction and environment formatting (`pino-pretty` only when `NODE_ENV=development`; raw NDJSON otherwise).
+5. **CORS (`cors`):** Configured via `corsOptions`:
    - Reads allowed origins from comma-separated `process.env.CORS_ORIGIN`, defaulting to local Vite dev/preview origins (`http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173`, `http://127.0.0.1:4173`).
    - Allows requests without an `Origin` header (e.g., server-to-server, curl, health checks) and origins in the allowlist.
    - Rejects disallowed origins with a `403` error forwarded to the centralized error handler.
    - Restricts methods to `GET`, `HEAD`, `OPTIONS`, permits `Content-Type` and `X-Request-Id` headers, exposes `X-Request-Id`, sets `optionsSuccessStatus: 204`, and caches preflight responses for 24 hours (`maxAge: 86400`).
-5. **Body Parsers:** `express.json({ limit: "1mb" })` and `express.urlencoded({ extended: false, limit: "10kb", parameterLimit: 100 })`.
-6. **Routes:**
+6. **Body Parsers:** `express.json({ limit: "1mb" })` and `express.urlencoded({ extended: false, limit: "10kb", parameterLimit: 100 })`.
+7. **Routes:**
    - `GET /health`: Returns `200` with `{ "status": "ok" }`.
-   - `GET /apod`: Calls `getAPOD()` and responds `200` with `{ "ok": true, "statusCode": 200, "data": ApodItem[] }`.
-7. **Centralized Error Handler (`errorHandler`):** Inspects `error.status` / `error.statusCode`, logs 5xx failures with `requestId`, and returns `{ error, requestId }`.
+   - `GET /apod`: Calls `getAPOD()` inside `try/catch`, logs fetched entry count at `debug`, forwards errors via `next(error)`, and responds `200` with `{ "ok": true, "statusCode": 200, "data": ApodItem[] }`.
+8. **Centralized Error Handler (`errorHandler`):** Attaches `res.err` for `pino-http` error logging, inspects `error.status` / `error.statusCode`, logs any 5xx failure on `/health` explicitly, and returns `{ error, requestId }`.
 
 ### Upstream NASA Client (`server/main.ts`)
 
-`getAPOD()` fetches page `1` with `per_page=10` from:
+`getAPOD()` fetches page `1` with `per_page=10` and a `10s` `AbortSignal.timeout` from:
 
 ```text
 https://science.nasa.gov/wp-json/wp/v2/apod-basic?page=1&per_page=10
 ```
 
-`cleanApodResponse()` strips WordPress-specific fields (`permalink`, `basic_html`, `basic_html_url`) from `RawApodItem[]` and returns a clean `ApodItem[]` array.
+Upstream timeouts throw `ApodUpstreamError` (`504`), while non-OK responses, network failures, invalid JSON, or non-array payloads throw `ApodUpstreamError` (`502`). `cleanApodResponse()` strips WordPress-specific fields (`permalink`, `basic_html`, `basic_html_url`) from `RawApodItem[]` and returns a clean `ApodItem[]` array.
 
 ## 3. Data Models
 
@@ -160,7 +167,7 @@ sequenceDiagram
 ## 6. Environment Variables & Commands
 
 - **Shared root `.env`:** Copy `.env.example` to `.env`. The server loads it with dotenv; Vite reads the same root file and exposes only `VITE_`-prefixed values to the client.
-- **Environment values:** `PORT` (defaults to `3000`), `CORS_ORIGIN` (comma-separated origin allowlist; defaults to local Vite ports `5173` and `4173`), and `VITE_SERVER_URL` (defaults in the client to `http://localhost:3000`).
+- **Environment values:** `NODE_ENV` (defaults to `development`), `PORT` (defaults to `3000`), `CORS_ORIGIN` (comma-separated origin allowlist; defaults to local Vite ports `5173` and `4173`), `LOG_LEVEL` (optional Pino level; defaults to `debug` in development and `info` otherwise), and `VITE_SERVER_URL` (defaults in the client to `http://localhost:3000`).
 - **Workspace scripts:**
   - `npm run dev` — Runs client (`vite`) and server (`tsx watch index.ts`) concurrently.
   - `npm run build` — Runs `tsc -b && vite build` in `client` and `tsc -p tsconfig.json` in `server`.

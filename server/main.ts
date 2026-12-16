@@ -41,15 +41,70 @@ function cleanApodResponse(rawItems: readonly RawApodItem[]): ApodItem[] {
   return result;
 }
 
-export async function getAPOD() {
+const APOD_FETCH_TIMEOUT_MS = 10_000;
 
-    const page: number = 1
-    const pageLimit: number = 10
+export class ApodUpstreamError extends Error {
+  readonly statusCode: number;
 
-    // default: Promise<unknown>
-    const response = await fetch(`https://science.nasa.gov/wp-json/wp/v2/apod-basic?page=${page}&per_page=${pageLimit}`)
+  constructor(message: string, statusCode = 502, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ApodUpstreamError";
+    this.statusCode = statusCode;
+  }
+}
 
-    const data = (await response.json()) as RawApodItem[]
+export async function getAPOD(): Promise<ApodItem[]> {
+  const page = 1;
+  const pageLimit = 10;
+  const endpoint = `https://science.nasa.gov/wp-json/wp/v2/apod-basic?page=${page}&per_page=${pageLimit}`;
 
-    return cleanApodResponse(data)
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      signal: AbortSignal.timeout(APOD_FETCH_TIMEOUT_MS),
+      headers: {
+        Accept: "application/json",
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+    ) {
+      throw new ApodUpstreamError("NASA APOD upstream request timed out", 504, {
+        cause: error,
+      });
+    }
+
+    throw new ApodUpstreamError("Failed to reach NASA APOD upstream API", 502, {
+      cause: error,
+    });
+  }
+
+  if (!response.ok) {
+    throw new ApodUpstreamError(
+      `NASA APOD upstream responded with status ${response.status}`,
+      502,
+    );
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch (error) {
+    throw new ApodUpstreamError(
+      "Invalid JSON received from NASA APOD upstream",
+      502,
+      { cause: error },
+    );
+  }
+
+  if (!Array.isArray(data)) {
+    throw new ApodUpstreamError(
+      "Unexpected payload shape from NASA APOD upstream",
+      502,
+    );
+  }
+
+  return cleanApodResponse(data as RawApodItem[]);
 }
