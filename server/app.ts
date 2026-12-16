@@ -4,6 +4,8 @@ import cors, { type CorsOptions } from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import helmet from "helmet";
 import { env } from "./env.config.js";
+import { httpLogger } from "./httpLogger.js";
+import { logger } from "./logger.js";
 import { getAPOD } from "./main.js";
 
 const allowedOrigins = env.corsOrigins;
@@ -58,6 +60,7 @@ const requestIdMiddleware: RequestHandler = (_req, res, next) => {
 };
 
 app.use(requestIdMiddleware);
+app.use(httpLogger);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 app.use(
@@ -85,21 +88,31 @@ app.get("/health", (_req, res) => {
   - signatures can be exposed in DevTools, cURL
   - no payload is recieved from client
  */
-app.get("/apod", async (_req, res) => {
-  const data = await getAPOD()
 
-  res.status(200).json({
-    ok: true,
-    statusCode: 200,
-    data
-  })
-})
+app.get("/apod", async (req, res, next) => {
+  try {
+    const data = await getAPOD();
+    req.log.debug({ count: data.length }, "Fetched APOD entries from NASA");
+
+    res.status(200).json({
+      ok: true,
+      statusCode: 200,
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.get("/test", (req, res) => {
   
 })
 
-const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
+  const normalizedError =
+    error instanceof Error ? error : new Error("Unknown error");
+  res.err = normalizedError;
+
   if (res.headersSent) {
     next(error);
     return;
@@ -117,12 +130,12 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   const requestId =
     typeof requestIdHeader === "string" ? requestIdHeader : undefined;
 
-  if (statusCode >= 500) {
-    console.error("Unhandled request error", {
-      requestId,
-      message: error instanceof Error ? error.message : "Unknown error",
-      stack: error instanceof Error ? error.stack : undefined,
-    });
+  const pathname = (req.url ?? "/").split("?")[0];
+  if (statusCode >= 500 && pathname === "/health") {
+    (req.log ?? logger).error(
+      { err: normalizedError, requestId },
+      "Unhandled health check error",
+    );
   }
 
   res.status(statusCode).json({

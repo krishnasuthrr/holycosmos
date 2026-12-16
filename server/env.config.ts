@@ -33,9 +33,31 @@ function parseCorsOrigins(value: string | undefined): string[] {
   return origins.length > 0 ? origins : DEFAULT_CORS_ORIGINS;
 }
 
+const VALID_LOG_LEVELS = new Set([
+  "fatal",
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+  "silent",
+]);
+
+function parseLogLevel(value: string | undefined, nodeEnv: string): string {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized && VALID_LOG_LEVELS.has(normalized)) {
+    return normalized;
+  }
+
+  return nodeEnv === "development" ? "debug" : "info";
+}
+
+const nodeEnv = process.env.NODE_ENV ?? "development";
+
 // * Creates an immutable, unalterable object 
 export const env = Object.freeze({
-  nodeEnv: process.env.NODE_ENV ?? "development",
+  nodeEnv,
   port: parsePort(process.env.PORT),
   corsOrigins: parseCorsOrigins(process.env.CORS_ORIGIN),
+  logLevel: parseLogLevel(process.env.LOG_LEVEL, nodeEnv),
 });
