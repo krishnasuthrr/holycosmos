@@ -39,6 +39,7 @@ holycosmos/
         │   ├── StarfieldBackground.tsx
         │   ├── Navbar.tsx
         │   ├── ImageLoader.tsx
+        │   ├── ImageLightbox.tsx
         │   ├── FeaturedApod.tsx
         │   ├── ApodCard.tsx
         │   └── StatusState.tsx
@@ -122,7 +123,7 @@ export interface ApodApiEnvelope {
 |---|---|---|
 | `/` | `Home` | Minimalist space-themed hero with brand identity and CTA to `/gallery` |
 | `/gallery` | `Gallery` | Prominent `FeaturedApod` (newest by `date`) + responsive CSS-columns masonry grid of `ApodCard` items |
-| `/gallery/:postId` | `ApodDetails` | Full-resolution visual stage, title, UTC-formatted date, sanitized explanation, credit/copyright metadata, NASA link, and invalid-ID fallback |
+| `/gallery/:postId` | `ApodDetails` | Full-resolution visual stage with interactive lightbox preview (zoom, pan, download), title, UTC-formatted date, sanitized explanation, credit/copyright metadata, NASA link, and invalid-ID fallback |
 | `*` | `NotFound` | Space-themed 404 fallback |
 
 ### State Management & Single-Fetch Lifecycle
@@ -141,7 +142,8 @@ export interface ApodApiEnvelope {
   - `extractPlainText()` compares normalized `credit` and `copyright` text in `ApodDetails` to display a single combined `"Credit & Copyright"` block when identical, or separate blocks when distinct.
 - **Aspect-Ratio-Preserving Gallery & Media Fallbacks (`ImageLoader.tsx`, `Gallery.tsx`):**
   - The gallery uses responsive CSS columns (`columns-1 sm:columns-2 lg:columns-3`) with `break-inside-avoid` cards and `h-auto w-full` images so each NASA photograph keeps its natural proportions without forced cropping.
-  - `ImageLoader` displays an animated dark-navy shimmer while loading, fades images in on load, and falls back gracefully on network failures, missing `hdurl` values, or non-image media (rendering `.jpg` still-frame previews with a `"Video"` badge when NASA provides a preview image in `hdurl`, or an informative fallback linking to NASA when no raster image is available).
+  - `ImageLoader` displays an animated dark-navy shimmer while loading, fades images in on load (notifying an optional `onLoadSuccess` callback), and falls back gracefully on network failures, missing `hdurl` values, or non-image media (rendering `.jpg` still-frame previews with a `"Video"` badge when NASA provides a preview image in `hdurl`, or an informative fallback linking to NASA when no raster image is available).
+  - `ImageLightbox` renders a portal-based fullscreen preview on `ApodDetails` with scroll-wheel, button, double-click, and keyboard zoom (`1x`–`5x`), drag-to-pan inspection, Escape/backdrop dismissal, and a bottom download button (fetching as a Blob for direct browser download with a new-tab fallback if cross-origin headers block `fetch`).
 
 ## 5. End-to-End Data Flow
 

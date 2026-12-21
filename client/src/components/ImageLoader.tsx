@@ -11,6 +11,7 @@ interface ImageLoaderProps {
   imgClassName?: string;
   minHeightClass?: string;
   loadingMode?: 'eager' | 'lazy';
+  onLoadSuccess?: (() => void) | undefined;
 }
 
 interface ImageSurfaceProps {
@@ -22,6 +23,7 @@ interface ImageSurfaceProps {
   imgClassName: string;
   minHeightClass: string;
   loadingMode: 'eager' | 'lazy';
+  onLoadSuccess?: (() => void) | undefined;
 }
 
 function MediaUnavailableFallback({
@@ -89,6 +91,7 @@ function ImageSurface({
   imgClassName,
   minHeightClass,
   loadingMode,
+  onLoadSuccess,
 }: ImageSurfaceProps) {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
 
@@ -125,7 +128,10 @@ function ImageSurface({
         alt={alt}
         loading={loadingMode}
         decoding="async"
-        onLoad={() => setStatus('loaded')}
+        onLoad={() => {
+          setStatus('loaded');
+          onLoadSuccess?.();
+        }}
         onError={() => setStatus('error')}
         className={`transition-opacity duration-500 ${
           status === 'loaded' ? 'opacity-100' : 'opacity-0'
@@ -145,6 +151,7 @@ export function ImageLoader({
   imgClassName = 'block w-full h-auto',
   minHeightClass = 'min-h-[220px]',
   loadingMode = 'lazy',
+  onLoadSuccess,
 }: ImageLoaderProps) {
   const normalizedMediaType = mediaType.trim().toLowerCase();
   const hasUsableImage =
@@ -196,6 +203,7 @@ export function ImageLoader({
       imgClassName={imgClassName}
       minHeightClass={minHeightClass}
       loadingMode={loadingMode}
+      onLoadSuccess={onLoadSuccess}
     />
   );
 }

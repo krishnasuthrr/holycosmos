@@ -1,9 +1,14 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { ImageLoader } from '../components/ImageLoader';
 import { StatusMessageState } from '../components/StatusState';
 import { useApod } from '../context/ApodContext';
-import { formatApodDate, normalizeExternalUrl } from '../utils/apod.utils';
+import {
+  formatApodDate,
+  isRenderableImage,
+  normalizeExternalUrl,
+} from '../utils/apod.utils';
 import {
   extractPlainText,
   sanitizeExplanationHtml,
@@ -13,8 +18,20 @@ import {
 export function ApodDetails() {
   const { postId } = useParams<{ postId: string }>();
   const { loading, error, retry, getItemByPostId } = useApod();
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
 
   const item = getItemByPostId(postId);
+  const canPreviewImage = Boolean(item && isRenderableImage(item) && isImageLoaded);
+
+  useEffect(() => {
+    setIsPreviewOpen(false);
+    setIsImageLoaded(false);
+  }, [postId]);
+
+  const handleImageLoaded = useCallback(() => {
+    setIsImageLoaded(true);
+  }, []);
 
   const sanitizedExplanation = useMemo(
     () => (item ? sanitizeExplanationHtml(item.explanation) : ''),
@@ -118,18 +135,62 @@ export function ApodDetails() {
 
       {/* Primary Visual Stage */}
       <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#050812] p-2 shadow-[0_30px_90px_-30px_rgba(15,23,42,0.9)] sm:p-4">
-        <ImageLoader
+        <div className="group relative overflow-hidden rounded-xl">
+          <ImageLoader
+            src={item.hdurl}
+            alt={item.alt || item.title}
+            mediaType={item.media_type}
+            externalUrl={item.url}
+            showExternalAction={true}
+            loadingMode="eager"
+            minHeightClass="min-h-[300px] sm:min-h-[420px]"
+            className="rounded-xl"
+            imgClassName={`mx-auto block max-h-[78vh] w-auto max-w-full rounded-xl object-contain transition duration-300 ${
+              canPreviewImage ? 'group-hover:brightness-[1.06]' : ''
+            }`}
+            onLoadSuccess={handleImageLoaded}
+          />
+          {canPreviewImage ? (
+            <button
+              type="button"
+              onClick={() => setIsPreviewOpen(true)}
+              aria-label={`Open full-screen preview of ${item.title}`}
+              className="absolute inset-0 cursor-zoom-in rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#050812]/80 px-3 py-1.5 text-xs font-medium text-slate-100 opacity-0 shadow-lg backdrop-blur-md transition duration-200 group-hover:opacity-100 group-focus-within:opacity-100"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  className="h-3.5 w-3.5 text-cyan-300"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.04 6.04a7.5 7.5 0 0 0 10.61 10.61ZM10.5 7.5v6m-3-3h6"
+                  />
+                </svg>
+                Inspect
+              </span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {item.hdurl && canPreviewImage ? (
+        <ImageLightbox
+          isOpen={isPreviewOpen}
           src={item.hdurl}
           alt={item.alt || item.title}
-          mediaType={item.media_type}
-          externalUrl={item.url}
-          showExternalAction={true}
-          loadingMode="eager"
-          minHeightClass="min-h-[300px] sm:min-h-[420px]"
-          className="rounded-xl"
-          imgClassName="mx-auto block max-h-[78vh] w-auto max-w-full rounded-xl object-contain"
+          title={item.title}
+          date={formatApodDate(item.date, 'long')}
+          onClose={() => setIsPreviewOpen(false)}
         />
-      </div>
+      ) : null}
 
       {/* Title & Date */}
       <header className="mt-8 border-b border-white/[0.08] pb-6 sm:mt-10">
