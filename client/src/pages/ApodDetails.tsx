@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { ImageLoader } from '../components/ImageLoader';
@@ -18,20 +18,20 @@ import {
 export function ApodDetails() {
   const { postId } = useParams<{ postId: string }>();
   const { loading, error, retry, getItemByPostId } = useApod();
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
   const item = getItemByPostId(postId);
+  const currentSrc = item?.hdurl ?? null;
+  const isImageLoaded = Boolean(currentSrc && loadedSrc === currentSrc);
   const canPreviewImage = Boolean(item && isRenderableImage(item) && isImageLoaded);
-
-  useEffect(() => {
-    setIsPreviewOpen(false);
-    setIsImageLoaded(false);
-  }, [postId]);
+  const isPreviewOpen = Boolean(currentSrc && previewSrc === currentSrc);
 
   const handleImageLoaded = useCallback(() => {
-    setIsImageLoaded(true);
-  }, []);
+    if (currentSrc) {
+      setLoadedSrc(currentSrc);
+    }
+  }, [currentSrc]);
 
   const sanitizedExplanation = useMemo(
     () => (item ? sanitizeExplanationHtml(item.explanation) : ''),
@@ -153,7 +153,7 @@ export function ApodDetails() {
           {canPreviewImage ? (
             <button
               type="button"
-              onClick={() => setIsPreviewOpen(true)}
+              onClick={() => setPreviewSrc(currentSrc)}
               aria-label={`Open full-screen preview of ${item.title}`}
               className="absolute inset-0 cursor-zoom-in rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400"
             >
@@ -188,7 +188,7 @@ export function ApodDetails() {
           alt={item.alt || item.title}
           title={item.title}
           date={formatApodDate(item.date, 'long')}
-          onClose={() => setIsPreviewOpen(false)}
+          onClose={() => setPreviewSrc(null)}
         />
       ) : null}
 

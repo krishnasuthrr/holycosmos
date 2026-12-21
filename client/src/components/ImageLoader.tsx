@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isLikelyImageUrl, isSafeHttpUrl, normalizeExternalUrl } from '../utils/apod.utils';
 
 interface ImageLoaderProps {
@@ -94,6 +94,15 @@ function ImageSurface({
   onLoadSuccess,
 }: ImageSurfaceProps) {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setStatus('loaded');
+      onLoadSuccess?.();
+    }
+  }, [src, onLoadSuccess]);
 
   if (status === 'error') {
     return (
@@ -124,6 +133,7 @@ function ImageSurface({
       ) : null}
 
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         loading={loadingMode}
