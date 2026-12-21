@@ -171,4 +171,12 @@ sequenceDiagram
 - **Workspace scripts:**
   - `npm run dev` — Runs client (`vite`) and server (`tsx watch index.ts`) concurrently.
   - `npm run build` — Runs `tsc -b && vite build` in `client` and `tsc -p tsconfig.json` in `server`.
-  - `npm run typecheck` — Runs `tsc --noEmit` in `server`.
+  - `npm run typecheck` — Runs the client and server typechecks.
+  - `npm run prod` — Builds both workspaces, sets `NODE_ENV=production`, and concurrently starts the compiled API and Vite's preview server for the built client on `127.0.0.1:4173`. This is a local production-mode smoke-test runner, not production-grade hosting; Vite explicitly intends `preview` for validating builds.
+
+### Production Deployment Notes
+
+- Set `VITE_SERVER_URL` to the publicly reachable API base URL **before building**; Vite embeds `VITE_` values into browser assets, so they are public and must never contain secrets.
+- Set `CORS_ORIGIN` at server runtime to the exact deployed client origin(s). The local-origin defaults are not suitable for a public deployment.
+- For production hosting, deploy `client/dist` to a static host/CDN and deploy the compiled Node server as its own service. Run `npm run build` during the build/release stage, then start the server with `npm run start --workspace=@holycosmos/server`.
+- Running both processes through `concurrently` is useful for local end-to-end testing, but is generally not the production deployment model: `vite preview` is not a production web server, and a single process supervisor is less resilient than independently managed services. Use a platform process manager/container orchestrator for the API and a static hosting/CDN service for the client.

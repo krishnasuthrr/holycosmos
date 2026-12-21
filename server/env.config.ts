@@ -1,4 +1,15 @@
-import "dotenv/config";
+import { basename, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+
+const moduleDirectory = dirname(fileURLToPath(import.meta.url));
+const projectRoot =
+  basename(dirname(moduleDirectory)) === "dist"
+    ? resolve(moduleDirectory, "../..")
+    : resolve(moduleDirectory, "..");
+
+// * Server finds the root .env
+dotenv.config({ path: resolve(projectRoot, ".env") });
 
 const DEFAULT_CORS_ORIGINS = [
   "http://localhost:5173",

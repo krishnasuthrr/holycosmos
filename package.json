@@ -14,10 +14,13 @@
     "dev": "concurrently \"npm run dev --workspace=@holycosmos/client\" \"npm run dev --workspace=@holycosmos/server\"",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "start": "npm run start --workspace=@holycosmos/server"
+    "start:prod": "cross-env NODE_ENV=production concurrently --names server,client --kill-others-on-fail \"npm run start --workspace=@holycosmos/server\" \"npm run preview --workspace=@holycosmos/client -- --host 127.0.0.1 --port 4173 --strictPort\"",
+    "//comment": "prod is for local production testing, not deployment",
+    "prod": "npm run build && npm run start:prod"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
