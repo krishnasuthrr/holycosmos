@@ -71,6 +71,10 @@ app.use(
   }),
 );
 
+// app.get("/", (req, res) => {
+//   res.send("Ok")
+// })
+
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
@@ -88,7 +92,6 @@ app.get("/health", (_req, res) => {
   - signatures can be exposed in DevTools, cURL
   - no payload is recieved from client
  */
-
 app.get("/apod", async (req, res, next) => {
   try {
     const data = await getAPOD();

@@ -7,4 +7,13 @@ import { fileURLToPath } from 'node:url'
 export default defineConfig({
   envDir: fileURLToPath(new URL('..', import.meta.url)),
   plugins: [react(), tailwindcss()],
+  server: {
+    proxy: {
+      '/apod': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+    },
+    allowedHosts: [ "relative-alphabetical-stick-lodge.trycloudflare.com" ]
+  }
 })

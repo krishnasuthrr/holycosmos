@@ -2,7 +2,8 @@ import axios from 'axios';
 import type { ApodApiEnvelope, ApodItem } from '../types/apod.types';
 import { sortApodsByDateDesc } from '../utils/apod.utils';
 
-const DEFAULT_SERVER_URL = 'http://localhost:3000';
+// const DEFAULT_SERVER_URL = 'http://localhost:3000';
+const DEFAULT_SERVER_URL = '';
 
 function getServerBaseUrl(): string {
   const raw = import.meta.env.VITE_SERVER_URL;
