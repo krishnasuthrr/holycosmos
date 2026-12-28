@@ -108,3 +108,22 @@ export async function getAPOD(): Promise<ApodItem[]> {
 
   return cleanApodResponse(data as RawApodItem[]);
 }
+
+export function isApodItem(value: unknown): value is ApodItem {
+  if (typeof value !== "object" || value === null) return false;
+
+  const obj = value as Record<string, unknown>;
+
+  return (
+    typeof obj.date === "string" &&
+    typeof obj.post_id === "number" &&
+    typeof obj.title === "string" &&
+    typeof obj.media_type === "string" &&
+    typeof obj.explanation === "string" &&
+    typeof obj.credit === "string" &&
+    typeof obj.copyright === "string" &&
+    typeof obj.alt === "string" &&
+    typeof obj.url === "string" &&
+    typeof obj.hdurl === "string"
+  );
+}

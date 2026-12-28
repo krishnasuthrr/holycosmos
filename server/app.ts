@@ -6,7 +6,10 @@ import helmet from "helmet";
 import { env } from "./env.config.js";
 import { httpLogger } from "./httpLogger.js";
 import { logger } from "./logger.js";
-import { getAPOD } from "./main.js";
+import { getAPOD, type ApodItem } from "./main.js";
+import fs from 'node:fs/promises';
+import { isCacheJson, isToday } from "./index.js";
+
 
 const allowedOrigins = env.corsOrigins;
 
@@ -30,7 +33,7 @@ const corsOptions: CorsOptions = {
   allowedHeaders: ["Content-Type", "X-Request-Id"],
   exposedHeaders: ["X-Request-Id"],
   optionsSuccessStatus: 204,
-  maxAge: 86400,
+  maxAge: 86400, // cache preflight requests for 24H
 };
 
 const app = express();
@@ -91,21 +94,44 @@ app.get("/health", (_req, res) => {
   - headers can be spoofed
   - signatures can be exposed in DevTools, cURL
   - no payload is recieved from client
- */
-app.get("/apod", async (req, res, next) => {
-  try {
-    const data = await getAPOD();
-    req.log.debug({ count: data.length }, "Fetched APOD entries from NASA");
+*/
 
-    res.status(200).json({
+// * in memory caching demo
+
+app.get("/apod", async (req, res, next) => {
+  const filePath = "./cache.apod.json";
+  const rawData = await fs.readFile(filePath, 'utf-8');
+  const jsonData = JSON.parse(rawData);
+
+  if (isCacheJson(jsonData) && isToday(jsonData?.latestApod)) {
+    return res.status(200).json({
       ok: true,
       statusCode: 200,
-      data,
-    });
-  } catch (error) {
-    next(error);
+      data: jsonData.data
+    })
   }
-});
+
+  return res.status(500).json({
+    ok: false,
+    statusCode: 500,
+    message: "We fucked something up on our side"
+  })
+})
+
+// app.get("/apod", async (req, res, next) => {
+//   try {
+//     const data = await getAPOD();
+//     req.log.debug({ count: data.length }, "Fetched APOD entries from NASA");
+
+//     res.status(200).json({
+//       ok: true,
+//       statusCode: 200,
+//       data,
+//     });
+//   } catch (error) {
+//     next(error);
+//   }
+// });
 
 app.get("/test", (req, res) => {
   
