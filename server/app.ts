@@ -8,6 +8,7 @@ import { httpLogger } from "./httpLogger.js";
 import { logger } from "./logger.js";
 import { getAPOD, type ApodItem } from "./main.js";
 import fs from 'node:fs/promises';
+import { isCacheJson, isToday } from "./index.js";
 
 
 const allowedOrigins = env.corsOrigins;
@@ -93,21 +94,29 @@ app.get("/health", (_req, res) => {
   - headers can be spoofed
   - signatures can be exposed in DevTools, cURL
   - no payload is recieved from client
- */
+*/
 
-  // * in memory caching demo
+// * in memory caching demo
 
-  app.get("/apod", async (req, res, next) => {
-    const filePath = "./cache.apod.json";
-    const rawData = await fs.readFile(filePath, 'utf-8');
-    const jsonData = JSON.parse(rawData);
+app.get("/apod", async (req, res, next) => {
+  const filePath = "./cache.apod.json";
+  const rawData = await fs.readFile(filePath, 'utf-8');
+  const jsonData = JSON.parse(rawData);
 
+  if (isCacheJson(jsonData) && isToday(jsonData?.latestApod)) {
     return res.status(200).json({
       ok: true,
       statusCode: 200,
       data: jsonData.data
     })
+  }
+
+  return res.status(500).json({
+    ok: false,
+    statusCode: 500,
+    message: "We fucked something up on our side"
   })
+})
 
 // app.get("/apod", async (req, res, next) => {
 //   try {
